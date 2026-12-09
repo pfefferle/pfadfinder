@@ -57,8 +57,8 @@ The power numbers in the app are estimates until I measure them on the device. `
 Pfadfinder is a Debian package for the CardputerZero launcher (APPLaunch).
 
 ```sh
-scp pfadfinder_0.1.1_all.deb pi@<device>:/tmp/
-ssh pi@<device> sudo apt install /tmp/pfadfinder_0.1.1_all.deb
+scp pfadfinder_0.1.2_all.deb pi@<device>:/tmp/
+ssh pi@<device> sudo apt install /tmp/pfadfinder_0.1.2_all.deb
 ```
 
 The package installs the `pfadfinder-core` service (runs as `pi`, not as root), adds `pi` to the groups it needs and adds "Pfadfinder" to the launcher. Log out and back in once, so the new groups apply.
