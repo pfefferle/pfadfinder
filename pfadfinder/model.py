@@ -31,6 +31,7 @@ class Fix:
     time: datetime
     mode: int  # gpsd mode: 2 = 2D, 3 = 3D
     sats: int | None = None
+    held_s: float | None = None  # age of a fix that is held after the GPS lost it
 
 
 @dataclass

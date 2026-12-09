@@ -95,6 +95,7 @@ async def test_start_drive_writes_rows_only_with_fix(tmp_path):
     assert await until(lambda: core.status()["counts"].get("WIFI", [0])[0] > 0)
     st = core.status()
     assert st["mode"] == "drive" and st["running"] and st["fix"]["mode"] == 3 and st["fix"]["sats"] == 9
+    assert st["fix"]["held_s"] is None
     await core.stop()
     assert core.status()["running"] is False
 

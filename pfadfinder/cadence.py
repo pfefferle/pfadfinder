@@ -19,7 +19,7 @@ class MotionTracker:
 
     def update(self, fix: Fix | None, now: datetime) -> None:
         self._now = now
-        self._fix = fix  # already fresh: FixSelector drops stale fixes
+        self._fix = fix  # fresh or held: FixSelector drops stale fixes
         if fix is None:
             return
         speed = fix.speed_mps

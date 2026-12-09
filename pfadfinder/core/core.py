@@ -317,6 +317,7 @@ class Core:
             "started": self.started.isoformat() if self.started else None,
             "fix": None if fix is None else {
                 "lat": fix.lat, "lon": fix.lon, "mode": fix.mode, "sats": fix.sats,
+                "held_s": None if fix.held_s is None else round(fix.held_s),
                 "speed_kmh": None if fix.speed_mps is None else round(fix.speed_mps * 3.6, 1)},
             "counts": counts,
             "sources": sources,

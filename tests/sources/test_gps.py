@@ -46,14 +46,56 @@ def test_selector_prefers_3d_then_accuracy():
     assert sel.best().lat == 1.0
 
 
-def test_selector_drops_stale_by_receipt_time():
+def test_selector_holds_lost_fix_within_distance_budget():
     mono = Mono()
     sel = FixSelector(mono)
-    sel.update("usb", make_fix())
+    sel.update("usb", make_fix(speed_mps=10.0))
     mono.t += 4
-    assert sel.best() is not None
-    mono.t += 2
+    assert sel.best().held_s is None and sel.best().accuracy_m == 4.5
+    mono.t += 6  # 10 s at 10 m/s: 100 m
+    held = sel.best()
+    assert (held.held_s, held.accuracy_m, held.lat) == (10.0, 104.5, 52.52)
+    mono.t += 6  # 160 m
     assert sel.best() is None
+
+
+def test_selector_hold_ends_after_five_minutes():
+    mono = Mono()
+    sel = FixSelector(mono)
+    sel.update("usb", make_fix(speed_mps=0.0))
+    mono.t += 300
+    assert (sel.best().held_s, sel.best().accuracy_m) == (300.0, 4.5)
+    mono.t += 1
+    assert sel.best() is None
+
+
+def test_selector_holds_fix_without_speed_for_30s():
+    mono = Mono()
+    sel = FixSelector(mono)
+    sel.update("usb", make_fix(speed_mps=None))
+    mono.t += 30
+    assert sel.best().accuracy_m == 154.5
+    mono.t += 1
+    assert sel.best() is None
+
+
+def test_selector_fast_fix_is_not_held():
+    mono = Mono()
+    sel = FixSelector(mono)
+    sel.update("usb", make_fix(speed_mps=33.0))  # 150 m in 4.5 s, inside the fresh window
+    mono.t += 5
+    assert sel.best().held_s is None
+    mono.t += 1
+    assert sel.best() is None
+
+
+def test_selector_prefers_fresh_over_held():
+    mono = Mono()
+    sel = FixSelector(mono)
+    sel.update("usb", make_fix(mode=3, accuracy_m=1.0))
+    mono.t += 10
+    sel.update("uart", make_fix(mode=2, accuracy_m=9.0, lat=1.0))
+    assert (sel.best().lat, sel.best().held_s) == (1.0, None)
 
 
 def test_selector_ignores_system_clock_offset():
