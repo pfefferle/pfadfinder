@@ -45,6 +45,8 @@ def _hms(seconds: float) -> str:
 def _gps(fix: dict | None, running: bool) -> str:
     if not fix:
         return "waiting for GPS" if running else "no GPS fix"
+    if fix.get("held_s") is not None:  # sats and speed are as old as the fix
+        return f"GPS held {fix['held_s']}s"
     parts = [f"GPS {fix['mode']}D"]
     if fix.get("sats") is not None:
         parts.append(f"{fix['sats']}sat")
@@ -246,8 +248,12 @@ def hw_lines(hw: dict, status: dict | None) -> tuple[list[str], str]:
             value = "none found"
         if key == "gps" and devs:
             fix = (status or {}).get("fix")
-            state = "no fix" if not fix else f"{fix['mode']}D fix" + (
-                f", {fix['sats']} sats" if fix.get("sats") is not None else "")
+            if not fix:
+                state = "no fix"
+            elif fix.get("held_s") is not None:
+                state = f"held {fix['held_s']}s"
+            else:
+                state = f"{fix['mode']}D fix" + (f", {fix['sats']} sats" if fix.get("sats") is not None else "")
             lines.append(f"{role:<11}{state}")
             lines.append(f"{'':<11}{value}"[:COLS])
         else:

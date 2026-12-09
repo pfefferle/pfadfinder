@@ -26,6 +26,12 @@ def test_overview_running():
     assert help_ == "enter stop Drive · ◀ ▶ pages"
 
 
+def test_overview_held_fix():
+    lines, _ = views.overview({**STATUS_DRIVE, "fix": {**STATUS_DRIVE["fix"], "held_s": 12}}, NOW)
+    assert "GPS held 12s" in lines[0] and "48km/h" not in lines[0]
+    assert "Scanners wait for a GPS fix." not in lines
+
+
 def test_overview_waiting_for_gps():
     lines, _ = views.overview({**STATUS_DRIVE, "fix": None}, NOW)
     assert "waiting for GPS" in lines[0]
@@ -159,6 +165,11 @@ def test_hw_only_used_device_and_gps_state():
     assert lines == ["Wi-Fi      USB dongle (wlan1)", "Bluetooth  internal (hci0)", "SDR        none found",
                      "Mesh       none found", "GPS        3D fix, 9 sats", "           /dev/serial0, USB auto"]
     assert help_ == ""
+
+
+def test_hw_held_fix():
+    lines, _ = views.hw_lines(HW, {**STATUS_DRIVE, "fix": {**STATUS_DRIVE["fix"], "held_s": 12}})
+    assert lines[4] == "GPS        held 12s"
 
 
 def test_hw_running_uses_actual_device_and_shows_errors():

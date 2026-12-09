@@ -19,6 +19,9 @@ from .registry import register
 log = logging.getLogger("pfadfinder.gps")
 
 FIX_MAX_AGE_S = 5.0
+HOLD_BUDGET_M = 150.0    # a lost fix is held while speed x age stays under this
+HOLD_MAX_S = 300.0       # and never longer: the speed is as old as the fix
+HOLD_ASSUMED_MPS = 5.0   # for a fix without a speed, which gives 30 s
 WATCH = b'?WATCH={"enable":true,"json":true};\n'
 
 
@@ -48,6 +51,10 @@ class FixSelector:
 
     Freshness is measured from when a fix arrived (monotonic clock), not from
     GPS time against the system clock, which may be off until synced.
+
+    Without a fresh fix the last one is held for as long as the receiver cannot
+    have moved far from it: a short dropout does not stop the logging. A held fix
+    has held_s set and its accuracy grown by the distance that may lie in between.
     """
 
     def __init__(self, mono: Callable[[], float] = time.monotonic) -> None:
@@ -59,10 +66,16 @@ class FixSelector:
 
     def best(self) -> Fix | None:
         now = self._mono()
-        fresh = [f for f, at in self._fixes.values() if now - at <= FIX_MAX_AGE_S]
-        if not fresh:
+        fixes = [f for f, at in self._fixes.values() if now - at <= FIX_MAX_AGE_S]
+        if not fixes:
+            for f, at in self._fixes.values():
+                age = now - at
+                drift = (HOLD_ASSUMED_MPS if f.speed_mps is None else f.speed_mps) * age
+                if age <= HOLD_MAX_S and drift <= HOLD_BUDGET_M:
+                    fixes.append(replace(f, accuracy_m=f.accuracy_m + drift, held_s=age))
+        if not fixes:
             return None
-        return min(fresh, key=lambda f: (-f.mode, f.accuracy_m))
+        return min(fixes, key=lambda f: (-f.mode, f.accuracy_m))
 
 
 def _gpsd_label(sys: SysInfo | None) -> str:
