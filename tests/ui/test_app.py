@@ -21,13 +21,14 @@ class FakeClient:
     def __init__(self, screen_mode="pocket", running=True):
         self.calls = []
         self.running = running
+        self.status = {}
         self.cfg = {"wigle_api_name": "", "wigle_api_token": "", "screen_mode": screen_mode, "start_on_boot": False}
 
     def call(self, cmd, **args):
         self.calls.append((cmd, args))
         if cmd == "status":
             return {"ok": True, "status": {**STATUS_DRIVE, "running": self.running,
-                                           "mode": "drive" if self.running else None}}
+                                           "mode": "drive" if self.running else None, **self.status}}
         if cmd == "config.get":
             return {"ok": True, "config": dict(self.cfg)}
         if cmd == "config.set":
@@ -240,7 +241,7 @@ def test_menu_highlights_current_screen():
     app, _ = make_app()
     app.tick()
     press(app, "4")
-    assert app.last_render == {"current": 4}
+    assert app.last_render == {"current": 4, "mascot": None}
 
 
 def test_enter_on_aircraft_page_starts_sky():
@@ -261,3 +262,36 @@ def test_mesh_page_lists_nodes_and_enter_starts_mesh():
     assert body[0].startswith("Mesh") and ("live", {"kind": "MESH_NODE", "n": 50}) in app.client.calls
     press(app, "ENTER")
     assert ("start", {"mode": "mesh"}) in app.client.calls
+
+
+def test_mascot_only_on_the_overview_and_happy_after_new_networks():
+    app, clock = make_app()
+    app.draw(clock())
+    assert app.last_render["mascot"] == ("idle", "On the trail.")  # counts from before the UI started are not news
+    app.client.status = {"counts": {**STATUS_DRIVE["counts"], "WIFI": [1290, 318]}}
+    clock.advance(1)
+    app.draw(clock())
+    assert app.last_render["mascot"][0] == "happy"
+    clock.advance(200)
+    app.draw(clock())
+    assert app.last_render["mascot"][0] == "sleepy"
+    app.client.status = {"counts": {"WIFI": [3, 3]}}  # a new session starts over
+    clock.advance(1)
+    app.draw(clock())
+    assert app.last_render["mascot"] == ("idle", "On the trail.")
+    app.on_key("RIGHT")
+    app.draw(clock())
+    assert app.last_render["mascot"] is None
+    app.on_key("4")
+    app.draw(clock())
+    assert app.last_render["mascot"] is None
+
+
+def test_mascot_blinks_only_while_the_screen_is_awake():
+    app, clock = make_app("mount")
+    clock.advance(4)
+    app.draw(clock())
+    assert app.last_render["mascot"] == ("sleepy", "On the trail.")
+    app.asleep = True  # dimmed, redrawn every 5 s: it would catch the blink every time
+    app.draw(clock())
+    assert app.last_render["mascot"] == ("idle", "On the trail.")

@@ -285,6 +285,29 @@ def test_current_tab_is_filled():
     assert img.getpixel((3, views.H - 2)) == views.BG
 
 
+def _band(img):
+    """Colors between the body and the help line, left of the caption."""
+    y0, y1 = views.H - 2 * views.ROW - 50, views.H - 2 * views.ROW
+    return {img.getpixel((x, y)) for x in range(4, 80) for y in range(y0, y1)}
+
+
+def test_mascot_sits_between_body_and_help_line():
+    lines = views.compose(*views.overview(STATUS_DRIVE, NOW))
+    assert _band(views.render(lines, current=1, header=True)) == {views.BG}
+    img = views.render(lines, current=1, header=True, mascot=("idle", "On the trail."))
+    assert _band(img) == {views.BG, views.FG, views.DIM}
+    assert img.getpixel((4, views.H - 2 * views.ROW)) == views.BG  # the help line is untouched
+    other = views.render(lines, current=1, header=True, mascot=("idle", ""))
+    assert img.tobytes() != other.tobytes()  # the caption is drawn too
+
+
+def test_mascot_is_left_out_when_the_body_needs_the_room():
+    body, help_ = views.overview(STATUS_DRIVE, NOW)
+    lines = views.compose([*body, "Air      12  (+3 new)", "Mesh      4  (+1 new)"], help_)
+    plain = views.render(lines, current=1, header=True)
+    assert views.render(lines, current=1, header=True, mascot=("idle", "hi")).tobytes() == plain.tobytes()
+
+
 def test_render_size():
     img = views.render(views.compose(*views.overview(STATUS_DRIVE, NOW)), current=1)
     assert img.size == (320, 170) and img.mode == "RGB"

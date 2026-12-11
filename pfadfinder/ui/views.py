@@ -14,8 +14,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from ..config import SECRET_FIELDS
+from . import mascot as fox
 
 W, H = 320, 170
+MASCOT_X = 4
 COLS = 44
 SCREENS = [("Status", "1"), ("Mode", "2"), ("Upload", "3"), ("HW", "4"), ("Set", "5")]
 MENU_LINE = " ".join(f"{key} {name}" for name, key in SCREENS)
@@ -361,9 +363,10 @@ def _tabs(d: ImageDraw.ImageDraw, font, current: int, y: int, row: int, pad: int
 
 
 def render(lines: list[str], highlight: int | None = None, current: int | None = None,
-           header: bool = False) -> Image.Image:
+           header: bool = False, mascot: tuple[str, str] | None = None) -> Image.Image:
     """`current` (1-based screen) marks the last line as the menu; the line before it is the help line.
-    Both sit at the bottom, the other lines start at the top."""
+    Both sit at the bottom, the other lines start at the top. `mascot` (eyes, what it says) is the
+    fox above the help line, left out when the body needs the room."""
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     font = font_for(len(lines))
@@ -387,4 +390,10 @@ def render(lines: list[str], highlight: int | None = None, current: int | None =
         else:
             color = FG
         d.text((4, y + pad), text, font=font, fill=color)
+    if mascot is not None and menu_at is not None:
+        y = H - 2 * row - fox.HEIGHT - 2
+        if y >= (menu_at - 1) * row:
+            fox.draw(d, MASCOT_X, y, mascot[0], FG, DIM, BG)
+            d.text((MASCOT_X + fox.WIDTH + 10, y + (fox.HEIGHT - getattr(font, "size", 11)) // 2), mascot[1],
+                   font=font, fill=FG)
     return img

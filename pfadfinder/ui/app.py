@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from ..config import SECRET_FIELDS
-from . import views
+from . import mascot, views
 
 IDLE_S = 10.0
 AWAKE_REDRAW_S = 1.0
@@ -39,6 +39,8 @@ class App:
         self._cfg_at = clock()
         self._status: dict | None = None
         self._modes: dict = {}
+        self._new: int | None = None           # networks new in this session at the last draw
+        self._new_at: datetime | None = None   # when that number last went up
 
     def _config(self) -> dict:
         res = self.client.call("config.get")
@@ -204,9 +206,16 @@ class App:
             body, help_, highlight, header = self.screen_lines(now)
             alert = self.alert or self._status.get("alert") or ""
             page, pages = self.page.get(self.screen, 0), PAGES.get(self.screen, 1)
+            new = sum(c[1] for c in (self._status.get("counts") or {}).values())
+            if self._new is not None and new != self._new:  # fewer: a new session started
+                self._new_at = now if new > self._new else None
+            self._new = new
+            quiet = None if self._new_at is None else (now - self._new_at).total_seconds()
+            blink = not self.asleep and now.second % 5 == 4  # not on the slow redraw of a dimmed screen
+            fox = mascot.mood(self._status, quiet, blink) if self.screen == 1 and page == 0 else None
             img = views.render(views.compose(body, help_, alert, page, pages), highlight,
-                               current=self.screen, header=header)
-            self.last_render = {"current": self.screen}
+                               current=self.screen, header=header, mascot=fox)
+            self.last_render = {"current": self.screen, "mascot": fox}
         self.fb.show(img)
         self.last_draw, self.dirty = now, False
 

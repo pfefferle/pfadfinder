@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 
-from . import views
+from . import mascot, views
 
 SAMPLE = {
     "mode": "drive", "running": True, "started": "2026-11-19T12:00:05+00:00",
@@ -22,7 +22,8 @@ def main() -> None:
     p.add_argument("--out", required=True)
     args = p.parse_args()
     now = datetime(2026, 11, 19, 12, 42, 15, tzinfo=timezone.utc)
-    views.render(views.compose(*views.overview(SAMPLE, now)), current=1, header=True).save(args.out)
+    views.render(views.compose(*views.overview(SAMPLE, now)), current=1, header=True,
+                 mascot=mascot.mood(SAMPLE, 2)).save(args.out)
 
 
 if __name__ == "__main__":
