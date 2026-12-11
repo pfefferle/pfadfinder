@@ -38,6 +38,13 @@ def test_overview_waiting_for_gps():
     assert "Scanners wait for a GPS fix." in lines
 
 
+def test_overview_waiting_shows_satellites_seen():
+    lines, _ = views.overview({**STATUS_DRIVE, "fix": None, "sats_seen": 4}, NOW)
+    assert lines[0] == "DRIVE ● REC  waiting for GPS, 4 sats  72%"
+    lines, _ = views.overview({**STATUS_DRIVE, "sats_seen": 14}, NOW)
+    assert "GPS 3D 9sat 48km/h" in lines[0] and "14" not in lines[0]  # with a fix: the satellites used
+
+
 def test_overview_idle():
     lines, help_ = views.overview(IDLE, NOW)
     assert lines[0].startswith("IDLE") and "no GPS fix" in lines[0] and lines[0].endswith("72%")
@@ -170,6 +177,13 @@ def test_hw_only_used_device_and_gps_state():
 def test_hw_held_fix():
     lines, _ = views.hw_lines(HW, {**STATUS_DRIVE, "fix": {**STATUS_DRIVE["fix"], "held_s": 12}})
     assert lines[4] == "GPS        held 12s"
+
+
+def test_hw_no_fix_shows_satellites_seen():
+    lines, _ = views.hw_lines(HW, {**STATUS_DRIVE, "fix": None, "sats_seen": 4})
+    assert lines[4] == "GPS        no fix, 4 sats seen"
+    lines, _ = views.hw_lines(HW, {**STATUS_DRIVE, "fix": None})
+    assert lines[4] == "GPS        no fix"
 
 
 def test_hw_running_uses_actual_device_and_shows_errors():

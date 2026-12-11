@@ -57,6 +57,9 @@ class _Ctx:
     def update_fix(self, device: str, fix: Fix) -> None:
         self.core._on_fix(device, fix)
 
+    def update_sky(self, sats: int | None) -> None:
+        self.core._sats_seen = sats
+
     def scan_interval(self) -> float | None:
         return self.core.scan_interval()
 
@@ -96,6 +99,7 @@ class Core:
         self._stats_attempt: dict[str, float] = {}
         self._stats_error: dict[str, str] = {}
         self._fixes = FixSelector()
+        self._sats_seen: int | None = None  # satellites in view, also before a fix
         self._motion = MotionTracker()
         self._stats_tasks: dict[str, asyncio.Task] = {}
         self._upload_task: asyncio.Task | None = None
@@ -319,6 +323,7 @@ class Core:
                 "lat": fix.lat, "lon": fix.lon, "mode": fix.mode, "sats": fix.sats,
                 "held_s": None if fix.held_s is None else round(fix.held_s),
                 "speed_kmh": None if fix.speed_mps is None else round(fix.speed_mps * 3.6, 1)},
+            "sats_seen": self._sats_seen,
             "counts": counts,
             "sources": sources,
             "battery": None if battery is None else asdict(battery),

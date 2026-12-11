@@ -100,6 +100,7 @@ class GpsSource(Source):
     power_w: ClassVar[float] = 0.15
     missing_hint: ClassVar[str] = "gpsd not available"
     reconnect_delay = 5.0
+    silence_s = 30.0  # gpsd reports every second, also without a fix; quiet this long means a dead watch
 
     @classmethod
     def detect(cls, sys: SysInfo | None) -> list[Device]:
@@ -108,7 +109,7 @@ class GpsSource(Source):
     async def run(self, ctx: SourceContext) -> None:
         url = urlparse(self.device.path)
         host, port = url.hostname or "127.0.0.1", url.port or 2947
-        outage_reported = False
+        outage_reported = silence_reported = False
         while True:
             try:
                 reader, writer = await asyncio.open_connection(host, port)
@@ -120,22 +121,45 @@ class GpsSource(Source):
                 continue
             outage_reported = False
             sats: dict[str, int] = {}
+            seen: dict[str, int] = {}
+            silent = False
             try:
                 writer.write(WATCH)
                 await writer.drain()
-                while line := await reader.readline():
+                while True:
+                    try:
+                        line = await asyncio.wait_for(reader.readline(), self.silence_s)
+                    except asyncio.TimeoutError:
+                        silent = True
+                        break
+                    if not line:
+                        break
                     try:
                         msg = json.loads(line)
                     except ValueError:
                         continue
                     device = msg.get("device", "?")
-                    if msg.get("class") == "SKY" and msg.get("uSat") is not None:
-                        sats[device] = int(msg["uSat"])
+                    if msg.get("class") in ("SKY", "TPV"):
+                        silence_reported = False  # a receiver reports again
+                    if msg.get("class") == "SKY":
+                        if msg.get("uSat") is not None:
+                            sats[device] = int(msg["uSat"])
+                        if msg.get("nSat") is not None:
+                            seen[device] = int(msg["nSat"])
+                        elif msg.get("satellites") is not None:  # gpsd before nSat
+                            seen[device] = len(msg["satellites"])
+                        if seen:
+                            ctx.update_sky(max(seen.values()))
                     fix = parse_tpv(msg)
                     if fix is not None:
                         ctx.update_fix(device, replace(fix, sats=sats.get(device)))
             finally:
                 writer.close()
-            ctx.report_error("gps", "gpsd connection lost")
-            outage_reported = True
+                ctx.update_sky(None)
+            if not silent:
+                ctx.report_error("gps", "gpsd connection lost")
+                outage_reported = True
+            elif not silence_reported:  # once: without a receiver gpsd is silent for good
+                ctx.report_error("gps", "gpsd silent, reconnecting")
+                silence_reported = True
             await asyncio.sleep(self.reconnect_delay)
