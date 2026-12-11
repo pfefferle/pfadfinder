@@ -112,10 +112,13 @@ def test_registered():
 
 class Ctx:
     def __init__(self):
-        self.fixes, self.errors = [], []
+        self.fixes, self.errors, self.sky = [], [], []
 
     def update_fix(self, device, fix):
         self.fixes.append((device, fix))
+
+    def update_sky(self, sats):
+        self.sky.append(sats)
 
     def report_error(self, source, message):
         self.errors.append((source, message))
@@ -178,6 +181,75 @@ async def test_sats_from_sky():
     server.close()
     await server.wait_closed()
     assert ctx.fixes[0][1].sats == 9
+
+
+async def run_against(handle, done, silence_s=0.1):
+    """Run a GpsSource against a fake gpsd until done(ctx) holds; returns the ctx."""
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    src = GpsSource(GpsSource.detect(None)[0])
+    src.device = src.device.__class__(**{**src.device.__dict__, "path": f"gpsd://127.0.0.1:{port}"})
+    src.reconnect_delay, src.silence_s = 0.02, silence_s
+    ctx = Ctx()
+    task = asyncio.create_task(src.run(ctx))
+    for _ in range(150):
+        if done(ctx):
+            break
+        await asyncio.sleep(0.02)
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    server.close()
+    await server.wait_closed()
+    return ctx
+
+
+async def test_run_reconnects_when_gpsd_stays_silent():
+    connections = 0
+
+    async def handle(reader, writer):
+        nonlocal connections
+        connections += 1
+        await reader.readline()  # ?WATCH
+        lines = STREAM[:3] if connections < 3 else STREAM[:5]  # greeting only, then a fix
+        writer.write("".join(json.dumps(m) + "\n" for m in lines).encode())
+        await writer.drain()
+        await reader.read()
+
+    ctx = await run_against(handle, lambda ctx: ctx.fixes)
+    assert connections == 3 and len(ctx.fixes) == 1
+    assert ctx.errors == [("gps", "gpsd silent, reconnecting")]  # once, not per reconnect
+
+
+async def test_run_keeps_connection_while_receiver_searches():
+    connections = 0
+
+    async def handle(reader, writer):
+        nonlocal connections
+        connections += 1
+        await reader.readline()
+        for _ in range(12):  # no fix yet, but the receiver reports
+            writer.write((json.dumps(STREAM[5]) + "\n").encode())
+            await writer.drain()
+            await asyncio.sleep(0.03)
+        writer.write((json.dumps(TPV3D) + "\n").encode())
+        await writer.drain()
+        await reader.read()
+
+    ctx = await run_against(handle, lambda ctx: ctx.fixes)
+    assert connections == 1 and len(ctx.fixes) == 1 and ctx.errors == []
+
+
+async def test_sats_seen_reported_before_fix_and_cleared_on_disconnect():
+    async def handle(reader, writer):
+        await reader.readline()
+        old = {"class": "SKY", "device": "/dev/ttyACM0", "satellites": [{"PRN": 1}, {"PRN": 2}]}  # before nSat
+        dops = {"class": "SKY", "device": "/dev/ttyACM0", "hdop": 1.2}  # no satellite list: keeps the count
+        writer.write("".join(json.dumps(m) + "\n" for m in (STREAM[3], old, dops)).encode())
+        await writer.drain()
+        await reader.read()
+
+    ctx = await run_against(handle, lambda ctx: len(ctx.sky) >= 3, silence_s=5)
+    assert ctx.sky == [14, 2, 2, None] and ctx.fixes == []
 
 
 def test_detect_label_shows_what_gpsd_reads(tmp_path):

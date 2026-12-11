@@ -100,6 +100,14 @@ async def test_start_drive_writes_rows_only_with_fix(tmp_path):
     assert core.status()["running"] is False
 
 
+async def test_status_has_sats_seen_before_fix(tmp_path):
+    from pfadfinder.core.core import _Ctx
+    core = make_core(tmp_path)
+    assert core.status()["sats_seen"] is None
+    _Ctx(core, "gps").update_sky(7)
+    assert core.status()["sats_seen"] == 7 and core.status()["fix"] is None
+
+
 async def test_unavailable_mode_reason(tmp_path):
     FakeWifi.devices = []
     core = make_core(tmp_path)
