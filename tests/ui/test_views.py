@@ -21,7 +21,7 @@ def test_overview_running():
     assert lines[0].endswith("72%") and "●" not in lines[0].replace("● REC", "")
     assert lines[1].startswith("WiFi") and "1 284" in lines[1] and "(+312 new)" in lines[1]
     assert lines[2].startswith("BLE") and "506" in lines[2] and "(+88 new)" in lines[2]
-    assert "~3.2 W" in lines[3] and "~1h27 left" in lines[3] and "session 00:42:10" in lines[3]
+    assert lines[3] == "~3.2 W   ~1h27 left" and lines[4] == "session 00:42:10"
     assert not any(l.startswith(("Mesh", "Air")) for l in lines)
     assert help_ == "enter stop Drive · ◀ ▶ pages"
 
@@ -48,8 +48,8 @@ def test_overview_waiting_shows_satellites_seen():
 def test_overview_idle():
     lines, help_ = views.overview(IDLE, NOW)
     assert lines[0].startswith("IDLE") and "no GPS fix" in lines[0] and lines[0].endswith("72%")
-    assert lines[1:4] == ["Pfadfinder logs Wi-Fi, Bluetooth, aircraft", "and mesh nodes for WiGLE, WDGWars, Wardrift.",
-                          "Pick a mode on 2 Mode, or enter for Drive."]
+    assert lines[1:] == ["Pfadfinder logs Wi-Fi,", "Bluetooth, aircraft and mesh", "nodes for WiGLE, WDGWars,",
+                         "Wardrift. Pick a mode on 2", "Mode, or enter for Drive."]  # the same words, wrapped
     assert help_ == "enter start Drive · ◀ ▶ pages"
 
 
@@ -285,27 +285,39 @@ def test_current_tab_is_filled():
     assert img.getpixel((3, views.H - 2)) == views.BG
 
 
-def _band(img):
-    """Colors between the body and the help line, left of the caption."""
-    y0, y1 = views.H - 2 * views.ROW - 50, views.H - 2 * views.ROW
-    return {img.getpixel((x, y)) for x in range(4, 80) for y in range(y0, y1)}
+def _colors(img, box):
+    x0, y0, x1, y1 = box
+    return {img.getpixel((x, y)) for x in range(x0, x1) for y in range(y0, y1)}
 
 
-def test_mascot_sits_between_body_and_help_line():
+RIGHT = (230, 20, views.W - 8, views.H - 2 * views.ROW)   # where the scout stands
+SAYS = (4, views.H - 3 * views.ROW, 220, views.H - 2 * views.ROW)  # the row above the help line
+
+
+def test_mascot_stands_on_the_right_with_its_line_above_the_help_line():
     lines = views.compose(*views.overview(STATUS_DRIVE, NOW))
-    assert _band(views.render(lines, current=1, header=True)) == {views.BG}
-    img = views.render(lines, current=1, header=True, mascot=("idle", "On the trail."))
-    assert _band(img) == {views.BG, views.FG, views.DIM}
-    assert img.getpixel((4, views.H - 2 * views.ROW)) == views.BG  # the help line is untouched
-    other = views.render(lines, current=1, header=True, mascot=("idle", ""))
-    assert img.tobytes() != other.tobytes()  # the caption is drawn too
-
-
-def test_mascot_is_left_out_when_the_body_needs_the_room():
-    body, help_ = views.overview(STATUS_DRIVE, NOW)
-    lines = views.compose([*body, "Air      12  (+3 new)", "Mesh      4  (+1 new)"], help_)
     plain = views.render(lines, current=1, header=True)
-    assert views.render(lines, current=1, header=True, mascot=("idle", "hi")).tobytes() == plain.tobytes()
+    assert _colors(plain, RIGHT) == {views.BG} and _colors(plain, SAYS) == {views.BG}
+    img = views.render(lines, current=1, header=True, mascot=("idle", "on the trail.", (3, 0, 1)))
+    assert _colors(img, RIGHT) == {views.BG, views.FG, views.FUR, views.METALS[2], views.METALS[0]}  # face, cap, medals
+    assert _colors(img, SAYS) == {views.BG, views.FG}
+    left = (0, views.ROW, 220, views.H - 3 * views.ROW)
+    assert img.crop(left).tobytes() == plain.crop(left).tobytes()  # the counts are untouched
+
+
+def test_overview_text_leaves_the_right_side_to_the_mascot():
+    mesh = {**STATUS_DRIVE, "counts": {**STATUS_DRIVE["counts"], "MESH_NODE": [12, 3], "AIRCRAFT": [4, 1]}}
+    for status in (STATUS_DRIVE, IDLE, mesh, {**STATUS_DRIVE, "fix": None}):
+        body, _ = views.overview(status, NOW)
+        assert all(len(line) <= views.SIDE_COLS for line in body[1:]), body
+        assert len(body) <= 7, body  # the row above the help line stays free for what the scout says
+
+
+def test_mascot_is_left_out_when_the_body_needs_its_line():
+    body, help_ = views.overview(STATUS_DRIVE, NOW)
+    lines = views.compose([*body, "a", "b", "c"], help_)
+    plain = views.render(lines, current=1, header=True)
+    assert views.render(lines, current=1, header=True, mascot=("idle", "hi", (0, 0, 0))).tobytes() == plain.tobytes()
 
 
 def test_render_size():

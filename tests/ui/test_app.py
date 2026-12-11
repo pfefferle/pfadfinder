@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
+from pfadfinder.ui import mascot
 from pfadfinder.ui.app import App
 from tests.ui.fixtures import STATUS_DRIVE
 
@@ -267,18 +268,18 @@ def test_mesh_page_lists_nodes_and_enter_starts_mesh():
 def test_mascot_only_on_the_overview_and_happy_after_new_networks():
     app, clock = make_app()
     app.draw(clock())
-    assert app.last_render["mascot"] == ("idle", "On the trail.")  # counts from before the UI started are not news
+    assert app.last_render["mascot"][0] == "idle"  # counts from before the UI started are not news
     app.client.status = {"counts": {**STATUS_DRIVE["counts"], "WIFI": [1290, 318]}}
     clock.advance(1)
     app.draw(clock())
-    assert app.last_render["mascot"][0] == "happy"
+    assert app.last_render["mascot"][0] == "found"
     clock.advance(200)
     app.draw(clock())
-    assert app.last_render["mascot"][0] == "sleepy"
+    assert app.last_render["mascot"][0] == "sleep"
     app.client.status = {"counts": {"WIFI": [3, 3]}}  # a new session starts over
     clock.advance(1)
     app.draw(clock())
-    assert app.last_render["mascot"] == ("idle", "On the trail.")
+    assert app.last_render["mascot"][1] in mascot.LINES["trail"]  # awake again, whichever way it looks
     app.on_key("RIGHT")
     app.draw(clock())
     assert app.last_render["mascot"] is None
@@ -287,11 +288,51 @@ def test_mascot_only_on_the_overview_and_happy_after_new_networks():
     assert app.last_render["mascot"] is None
 
 
-def test_mascot_blinks_only_while_the_screen_is_awake():
+def test_mascot_moves_only_while_the_screen_is_awake():
     app, clock = make_app("mount")
-    clock.advance(4)
+    script = mascot.GLANCES["idle"]
+    seen = []
+    for _ in range(len(script)):
+        clock.advance(1)
+        app.draw(clock())
+        seen.append(app.last_render["mascot"][0])
+    assert seen == script  # one step per frame drawn, none skipped
+    app.asleep = True  # dimmed, redrawn every 5 s: it would freeze mid-glance
+    for _ in range(8):
+        clock.advance(1)
+        app.draw(clock())
+        assert app.last_render["mascot"][0] == "idle"
+
+
+def test_overview_redraws_twice_a_second_while_awake():
+    app, clock = make_app()
+    app.tick()
+    shown = app.fb.shown
+    clock.advance(0.5)
+    app.tick()
+    assert app.fb.shown == shown + 1  # so a blink is short
+    app.screen = 4
+    clock.advance(0.5)
+    app.tick()
+    assert app.fb.shown == shown + 1  # the other screens keep their pace
+    clock.advance(0.5)
+    app.tick()
+    assert app.fb.shown == shown + 2
+
+
+def test_mascot_says_something_else_after_ten_seconds():
+    app, clock = make_app()
     app.draw(clock())
-    assert app.last_render["mascot"] == ("sleepy", "On the trail.")
-    app.asleep = True  # dimmed, redrawn every 5 s: it would catch the blink every time
+    first = app.last_render["mascot"][1]
+    clock.advance(10)
     app.draw(clock())
-    assert app.last_render["mascot"] == ("idle", "On the trail.")
+    assert app.last_render["mascot"][1] != first
+
+
+def test_mascot_wears_the_medals_for_the_all_time_counts():
+    app, clock = make_app()
+    app.draw(clock())
+    assert app.last_render["mascot"][2] == (0, 0, 0)
+    app.client.status = {"totals": {"WIFI": 12000, "BLE": 150}}
+    app.draw(clock())
+    assert app.last_render["mascot"][2] == (3, 1, 0)
