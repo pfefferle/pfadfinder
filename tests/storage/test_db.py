@@ -11,6 +11,16 @@ def test_record_new_then_known(tmp_path):
     assert s.record(make_obs(), "s1") is False
 
 
+def test_totals_count_everything_ever_seen_once(tmp_path):
+    s = Store(tmp_path / "db.sqlite")
+    assert s.totals() == {}
+    s.record(make_obs(), "s1")
+    s.record(make_obs(), "s2")  # the same network in a later session
+    s.record(make_obs(id="11:11:11:11:11:11"), "s2")
+    s.record(make_obs(kind=Kind.BLE, id="22:22:22:22:22:22"), "s2")
+    assert s.totals() == {Kind.WIFI: 2, Kind.BLE: 1}
+
+
 def test_counts_per_session(tmp_path):
     s = Store(tmp_path / "db.sqlite")
     s.record(make_obs(), "s1")

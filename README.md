@@ -29,6 +29,19 @@ CC1101 sub-GHz is not planned for now, but a new radio is a single source class 
 - **Upload:** only when no wardrive is running. WiGLE gets each finished session once. Wardrift gets the same, but only sessions from the last 72 hours, because older data earns nothing there. WDGWars gets the newest sighting of every network that was seen again since the last upload. Aircraft and mesh nodes go to WDGWars and Wardrift once per session; WDGWars takes MeshCore and Meshtastic nodes with a position, Wardrift takes all of them.
 - **Screen:** five screens on the 320×170 display: Status (with the latest networks), Mode, Upload (your numbers per site), HW and Set.
 
+## The scout
+
+A small scout lives on the Status screen. He wears the fur cap from the logo, looks around while he waits, and says a short line now and then.
+
+```
+ mmm~
+(o o)
+(^^ )
+```
+
+- His eyes and the sign next to his cap follow what Pfadfinder does: `?` without a GPS fix, `!` when something new was found, `z` when nothing new shows up for two minutes, and `%` when something is wrong.
+- The medals on his chest are earned. There is one place for Wi-Fi, one for Bluetooth and one for aircraft and mesh nodes together. A medal is bronze from 100, silver from 1,000 and gold from 10,000, counted over all your sessions.
+
 ## Modes
 
 The CardputerZero cannot run every radio at the same time: the cap uses all pins of the expansion header, only two USB ports are free with the cap attached, and the battery has about 6.5 Wh. So Pfadfinder works with modes, fixed radio combinations that fit together. The Mode screen lists what each mode uses, with the optional parts in brackets. A mode that misses hardware is marked `n/a`, and the reason is shown when you select it.

@@ -325,6 +325,7 @@ class Core:
                 "speed_kmh": None if fix.speed_mps is None else round(fix.speed_mps * 3.6, 1)},
             "sats_seen": self._sats_seen,
             "counts": counts,
+            "totals": {k.value: n for k, n in self.store.totals().items()},
             "sources": sources,
             "battery": None if battery is None else asdict(battery),
             "est_power_w": round(est, 2) if self._source_state else None,

@@ -14,9 +14,11 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from ..config import SECRET_FIELDS
+from . import mascot as fox
 
 W, H = 320, 170
 COLS = 44
+SIDE_COLS = 30  # on the Status overview, the columns left of the scout
 SCREENS = [("Status", "1"), ("Mode", "2"), ("Upload", "3"), ("HW", "4"), ("Set", "5")]
 MENU_LINE = " ".join(f"{key} {name}" for name, key in SCREENS)
 INTRO = ["Pfadfinder logs Wi-Fi, Bluetooth, aircraft", "and mesh nodes for WiGLE, WDGWars, Wardrift."]
@@ -25,6 +27,8 @@ FONT_PATH = str(Path(__file__).with_name("fonts") / "TerminusTTF-4.49.3.ttf")  #
 # amber terminal: text on near-black, the header and the current tab as filled bars
 FG, BG, ACCENT, DIM, ALERT = (255, 176, 0), (12, 8, 0), (255, 176, 0), (130, 88, 0), (255, 70, 50)
 SELECT = (80, 52, 0)
+FUR = (190, 130, 0)  # the scout's cap, the brown of the logo
+METALS = ((205, 127, 50), (205, 205, 215), (255, 228, 80))  # its medals: bronze, silver, gold
 ROW = 17  # line height for the 14 px font
 SITE_NAMES = {"wigle": "WiGLE", "wdgwars": "WDGWars", "wardrift": "Wardrift"}
 
@@ -76,7 +80,8 @@ def overview(status: dict, now: datetime) -> tuple[list[str], str]:
     gps = _gps(status.get("fix"), running, status.get("sats_seen"))
     top = f"{mode}{rec}  {gps}  {_battery(status.get('battery'))}".rstrip()[:COLS]
     if not running:
-        return [top, *INTRO, "Pick a mode on 2 Mode, or enter for Drive."], "enter start Drive · ◀ ▶ pages"
+        text = " ".join([*INTRO, "Pick a mode on 2 Mode, or enter for Drive."])
+        return [top, *textwrap.wrap(text, SIDE_COLS)], "enter start Drive · ◀ ▶ pages"
     counts = status.get("counts") or {}
     sources = status.get("sources") or {}
     body = []
@@ -89,20 +94,21 @@ def overview(status: dict, now: datetime) -> tuple[list[str], str]:
     if "mesh-usb" in sources or "MESH_NODE" in counts:
         body.append(_count("Mesh", counts.get("MESH_NODE") or [0, 0]))
     needs_fix = "wifi" in sources or "ble" in sources
+    info = []  # two short lines: the scout stands to the right of them
     if status.get("fix") or not needs_fix:
-        info = ""
         est = status.get("est_power_w")
         if est:
-            info = f"~{est:.1f} W"
+            power = f"~{est:.1f} W"
             b = status.get("battery")
             if b and b.get("percent") is not None:
                 hours = BATTERY_WH * b["percent"] / 100 / est
-                info += f"   ~{int(hours)}h{int(hours * 60) % 60:02d} left"
+                power += f"   ~{int(hours)}h{int(hours * 60) % 60:02d} left"
+            info.append(power)
         if status.get("started"):
-            info += f"   session {_hms((now - datetime.fromisoformat(status['started'])).total_seconds())}"
+            info.append(f"session {_hms((now - datetime.fromisoformat(status['started'])).total_seconds())}")
     else:
-        info = "Scanners wait for a GPS fix."
-    return [top, *body, info.strip()[:COLS]], f"enter stop {mode.title()} · ◀ ▶ pages"
+        info.append("Scanners wait for a GPS fix.")
+    return [top, *body, *info], f"enter stop {mode.title()} · ◀ ▶ pages"
 
 
 def signal_bars(rssi: int | None) -> str:
@@ -361,9 +367,10 @@ def _tabs(d: ImageDraw.ImageDraw, font, current: int, y: int, row: int, pad: int
 
 
 def render(lines: list[str], highlight: int | None = None, current: int | None = None,
-           header: bool = False) -> Image.Image:
+           header: bool = False, mascot: tuple | None = None) -> Image.Image:
     """`current` (1-based screen) marks the last line as the menu; the line before it is the help line.
-    Both sit at the bottom, the other lines start at the top."""
+    Both sit at the bottom, the other lines start at the top. `mascot` (mood, what it says, medals) is the
+    scout on the right with its line above the help line, left out when the body needs that line."""
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     font = font_for(len(lines))
@@ -387,4 +394,8 @@ def render(lines: list[str], highlight: int | None = None, current: int | None =
         else:
             color = FG
         d.text((4, y + pad), text, font=font, fill=color)
+    if mascot is not None and menu_at is not None and row == ROW and menu_at - 1 <= (H - 3 * row) // row:
+        width, height = fox.size(_font(12))
+        fox.draw(img, W - width - 8, row + (H - 3 * row - height) // 2, mascot[0], mascot[2], _font(12), FG, FUR, METALS)
+        d.text((4, H - 3 * row + pad), mascot[1], font=font, fill=FG)
     return img
