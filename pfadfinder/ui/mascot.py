@@ -1,8 +1,8 @@
 """The scout on the Status overview: a fur cap with a tail, a face, medals on the chest.
 
-Three rows of text, drawn three times as big. The eyes and the last character of the cap
-row (the tail, or a mark in its place) change with what the logger does. The medals are
-earned: one place each for Wi-Fi, Bluetooth and the rest, bronze, silver, then gold.
+Three rows of text, drawn three times as big. The eyes and the sign left of the cap change
+with what the logger does. The medals are earned: one place each for Wi-Fi, Bluetooth and
+the rest, bronze, silver, then gold.
 """
 
 from __future__ import annotations
@@ -17,20 +17,20 @@ MEDAL = "^"
 # what counts for each place on the chest, and how many of them make bronze, silver, gold
 MEDAL_KINDS = (("WIFI",), ("BLE", "BT"), ("AIRCRAFT", "MESH_NODE"))
 MEDAL_AT = (100, 1000, 10000)
-# mood: the character after the cap, the eyes
+# mood: the sign left of the cap, the face (eyes with the mouth between them)
 MOODS = {
-    "idle": ("~", "o o"),
-    "search": ("?", "O O"),
-    "found": ("!", "^ ^"),
-    "sleep": ("z", "- -"),
-    "error": ("%", "> <"),
-    "blink": ("~", "- -"),
+    "idle": (" ", "o_o"),
+    "search": ("?", "O_O"),
+    "found": ("!", "^_^"),
+    "sleep": ("z", "-_-"),
+    "error": ("%", ">_<"),
+    "blink": (" ", "-_-"),
     # a glance widens one eye; both eyes moved to one side looked cross-eyed
-    "left": ("~", "O o"),
-    "right": ("~", "o O"),
-    "search-left": ("?", "O o"),
-    "search-right": ("?", "o O"),
-    "search-blink": ("?", "- -"),
+    "left": (" ", "O_o"),
+    "right": (" ", "o_O"),
+    "search-left": ("?", "O_o"),
+    "search-right": ("?", "o_O"),
+    "search-blink": ("?", "-_-"),
 }
 
 
@@ -112,8 +112,8 @@ def medals(totals: dict | None) -> tuple[int, int, int]:
 
 
 def rows(mood: str, medals: tuple[int, ...] = (0, 0, 0)) -> list[str]:
-    tail, eyes = MOODS.get(mood, MOODS["idle"])
-    return [f" mmm{tail}", f"({eyes})", "(" + "".join(MEDAL if m else " " for m in medals) + ")"]
+    sign, face = MOODS.get(mood, MOODS["idle"])
+    return [f"{sign}mmm~", f"({face})", "(" + "".join(MEDAL if m else " " for m in medals) + ")"]
 
 
 def size(font) -> tuple[int, int]:
@@ -122,17 +122,17 @@ def size(font) -> tuple[int, int]:
 
 
 def draw(img: Image.Image, x: int, y: int, mood: str, medals: tuple[int, ...], font, fg, fur, metals) -> None:
-    """Paste the scout onto img. fg: face and marks, fur: cap and tail, metals: bronze, silver, gold."""
+    """Paste the scout onto img. fg: face and sign, fur: cap, tail and body, metals: bronze, silver, gold."""
     cw = int(font.getlength("M"))
     small = Image.new("RGBA", (cw * COLS, font.size * 3), (0, 0, 0, 0))
     d = ImageDraw.Draw(small)
     for r, line in enumerate(rows(mood, medals)):
         for c, ch in enumerate(line):
             fill = fg
-            if r == 0 and ch in "m~":
+            if r == 0 and c > 0:
                 fill = fur
-            elif r == 2 and ch == MEDAL:
-                fill = metals[medals[c - 1] - 1]
+            elif r == 2:
+                fill = metals[medals[c - 1] - 1] if ch == MEDAL else fur
             d.text((c * cw, r * font.size), ch, font=font, fill=fill)
     big = small.resize((small.width * SCALE, small.height * SCALE), Image.NEAREST)
     img.paste(big, (x, y), big)

@@ -10,9 +10,12 @@ def test_every_mood_is_three_rows_of_five_and_looks_different():
     faces = {m: mascot.rows(m) for m in mascot.MOODS}
     for rows in faces.values():
         assert [len(r) for r in rows] == [5, 5, 5]
-        assert rows[0].startswith(" mmm") and rows[2] == "(   )"  # the cap never changes; no medals yet
+        assert rows[0].endswith("mmm~") and rows[2] == "(   )"  # cap and tail never change; no medals yet
+        assert rows[1][2] == "_"                                # the mouth
     assert len({tuple(rows) for rows in faces.values()}) == len(mascot.MOODS)
-    assert mascot.rows("idle") == [" mmm~", "(o o)", "(   )"]
+    assert mascot.rows("idle") == [" mmm~", "(o_o)", "(   )"]
+    signs = [mascot.rows(m)[0][0] for m in ("search", "found", "sleep", "error")]
+    assert signs == ["?", "!", "z", "%"]                        # the sign is left of the cap
 
 
 def test_mood_follows_the_logger():
@@ -70,8 +73,8 @@ def test_looks_around_when_it_gets_a_beat():
     assert mascot.mood(STATUS_DRIVE, 30, beat=len(script))[0] == script[0]  # and round again
     sky = mascot.GLANCES["search"]
     assert [mascot.mood({**STATUS_DRIVE, "fix": None}, None, beat=b)[0] for b in range(10)] == sky[:10]
-    assert mascot.rows("left")[1] == "(O o)" and mascot.rows("right")[1] == "(o O)"  # the eyes stay in place
-    assert mascot.rows("search-blink") == [" mmm?", "(- -)", "(   )"]  # still asking for satellites
+    assert mascot.rows("left")[1] == "(O_o)" and mascot.rows("right")[1] == "(o_O)"  # the eyes stay in place
+    assert mascot.rows("search-blink") == ["?mmm~", "(-_-)", "(   )"]  # still asking for satellites
 
 
 def test_holds_still_without_a_beat_and_in_the_other_moods():
@@ -117,5 +120,16 @@ def test_draw_colors_the_cap_and_each_medal_and_reports_its_size():
         return {c for _, c in img.getcolors()}
 
     assert colors("idle", (0, 0, 0)) == {(0, 0, 0), (1, 1, 1), (2, 2, 2)}
+
+    def row_colors(mood, row):
+        img = Image.new("RGB", (width, height), (0, 0, 0))
+        mascot.draw(img, 0, 0, mood, (0, 0, 0), font, (1, 1, 1), (2, 2, 2), metals)
+        band = img.crop((0, row * height // 3, width, (row + 1) * height // 3))
+        return {c for _, c in band.getcolors()} - {(0, 0, 0)}
+
+    assert row_colors("idle", 0) == {(2, 2, 2)}               # cap and tail
+    assert row_colors("search", 0) == {(1, 1, 1), (2, 2, 2)}  # the sign keeps the face color
+    assert row_colors("idle", 1) == {(1, 1, 1)}               # face
+    assert row_colors("idle", 2) == {(2, 2, 2)}               # body in the brown of the cap
     assert colors("idle", (1, 0, 0)) == {(0, 0, 0), (1, 1, 1), (2, 2, 2), (4, 4, 4)}
     assert colors("idle", (3, 2, 1)) == {(0, 0, 0), (1, 1, 1), (2, 2, 2), (4, 4, 4), (5, 5, 5), (6, 6, 6)}

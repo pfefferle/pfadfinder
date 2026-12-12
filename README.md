@@ -35,11 +35,11 @@ A small scout lives on the Status screen. He wears the fur cap from the logo, lo
 
 ```
  mmm~
-(o o)
+(o_o)
 (^^ )
 ```
 
-- His eyes and the sign next to his cap follow what Pfadfinder does: `?` without a GPS fix, `!` when something new was found, `z` when nothing new shows up for two minutes, and `%` when something is wrong.
+- His eyes and the sign left of his cap follow what Pfadfinder does: `?` without a GPS fix, `!` when something new was found, `z` when nothing new shows up for two minutes, and `%` when something is wrong.
 - The medals on his chest are earned. There is one place for Wi-Fi, one for Bluetooth and one for aircraft and mesh nodes together. A medal is bronze from 100, silver from 1,000 and gold from 10,000, counted over all your sessions.
 
 ## Modes
