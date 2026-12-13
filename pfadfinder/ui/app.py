@@ -5,10 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 
 from ..config import SECRET_FIELDS
-from . import views
+from . import mascot, views
 
 IDLE_S = 10.0
 AWAKE_REDRAW_S = 1.0
+MASCOT_REDRAW_S = 0.5  # the overview while awake: a blink should not last a whole second
 MOUNT_REDRAW_S = 5.0
 DIM_LEVEL = 0.3
 CONFIG_REFRESH_S = 10.0  # config.toml can change behind our back (SSH edits)
@@ -39,6 +40,9 @@ class App:
         self._cfg_at = clock()
         self._status: dict | None = None
         self._modes: dict = {}
+        self._new: int | None = None           # networks new in this session at the last draw
+        self._new_at: datetime | None = None   # when that number last went up
+        self._beat = 0                         # frames of the overview drawn while awake
 
     def _config(self) -> dict:
         res = self.client.call("config.get")
@@ -66,6 +70,8 @@ class App:
         if self.asleep and pocket:
             return
         every = MOUNT_REDRAW_S if self.asleep else AWAKE_REDRAW_S
+        if not self.asleep and self.screen == 1 and self.page[1] == 0:
+            every = MASCOT_REDRAW_S
         if self.dirty or self.last_draw is None or (now - self.last_draw).total_seconds() >= every:
             self.draw(now)
 
@@ -204,9 +210,20 @@ class App:
             body, help_, highlight, header = self.screen_lines(now)
             alert = self.alert or self._status.get("alert") or ""
             page, pages = self.page.get(self.screen, 0), PAGES.get(self.screen, 1)
+            new = sum(c[1] for c in (self._status.get("counts") or {}).values())
+            if self._new is not None and new != self._new:  # fewer: a new session started
+                self._new_at = now if new > self._new else None
+            self._new = new
+            quiet = None if self._new_at is None else (now - self._new_at).total_seconds()
+            beat = None if self.asleep else self._beat  # holds still on a dimmed screen's slow redraw
+            tick = int(now.timestamp()) // 10  # a new line every ten seconds
+            fox = None
+            if self.screen == 1 and page == 0:
+                fox = (*mascot.mood(self._status, quiet, beat, tick), mascot.medals(self._status.get("totals")))
+                self._beat += 1
             img = views.render(views.compose(body, help_, alert, page, pages), highlight,
-                               current=self.screen, header=header)
-            self.last_render = {"current": self.screen}
+                               current=self.screen, header=header, mascot=fox)
+            self.last_render = {"current": self.screen, "mascot": fox}
         self.fb.show(img)
         self.last_draw, self.dirty = now, False
 

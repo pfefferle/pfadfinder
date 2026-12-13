@@ -153,6 +153,12 @@ class Store:
         return {Kind(r["kind"]): (r["seen"], r["new"]) for r in rows}
 
     @_locked
+    def totals(self) -> dict[Kind, int]:
+        """Everything ever seen, per kind, over all sessions."""
+        rows = self._conn.execute("SELECT kind, COUNT(*) AS n FROM networks GROUP BY kind").fetchall()
+        return {Kind(r["kind"]): r["n"] for r in rows}
+
+    @_locked
     def network(self, kind: Kind, id: str) -> dict | None:
         r = self._conn.execute("SELECT * FROM networks WHERE kind=? AND id=?", (kind.value, id)).fetchone()
         return dict(r) if r else None

@@ -96,6 +96,7 @@ async def test_start_drive_writes_rows_only_with_fix(tmp_path):
     st = core.status()
     assert st["mode"] == "drive" and st["running"] and st["fix"]["mode"] == 3 and st["fix"]["sats"] == 9
     assert st["fix"]["held_s"] is None
+    assert st["totals"] == {"WIFI": st["counts"]["WIFI"][0]}  # all sessions; here there is only this one
     await core.stop()
     assert core.status()["running"] is False
 
